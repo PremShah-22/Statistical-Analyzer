@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced 3D Curve Fitter & Statistical Analyzer</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist@2.35.0/plotly.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/regression/2.0.1/regression.min.js"></script>
+    
+    <style>
+        #canvas3d {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            pointer-events: none;
+        }
+        .blur-panel {
+            backdrop-filter: blur(14px);
+        }
+        /* Strict CSS theme fallbacks to guarantee absolute font inversion */
+        body.theme-dark {
+            background-color: #0f172a;
+            color: #f1f5f9;
+        }
+        body.theme-dark .panel-text { color: #f1f5f9; }
+        body.theme-dark .sub-text { color: #94a3b8; }
+        body.theme-dark .input-box { background-color: #020617; color: #f1f5f9; border-color: #334155; }
+        body.theme-dark .panel-bg { background-color: rgba(30, 41, 59, 0.65); border-color: rgba(71, 85, 105, 0.5); }
+        
+        body.theme-light {
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        body.theme-light .panel-text { color: #0f172a; }
+        body.theme-light .sub-text { color: #475569; }
+        body.theme-light .input-box { background-color: #ffffff; color: #0f172a; border-color: #cbd5e1; }
+        body.theme-light .panel-bg { background-color: rgba(241, 245, 249, 0.85); border-color: rgba(203, 213, 225, 0.8); }
+    </style>
+</head>
+<body class="theme-dark min-h-screen relative transition-colors duration-300">
+
+    <canvas id="canvas3d"></canvas>
+
+    <div id="welcomeScreen" class="min-h-screen flex flex-col justify-center items-center relative z-10 px-4 text-center">
+        <div class="blur-panel panel-bg p-8 rounded-2xl max-w-2xl shadow-2xl space-y-6">
+            <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 bg-clip-text text-transparent">
+                Statistical Curve Fitter & Analyzer
+            </h1>
+            
+            <div class="py-3 border-y border-slate-700/30 space-y-2">
+                <p class="text-md font-bold tracking-wider text-indigo-400 font-mono">DEVELOPED BY: PREM SHAH</p>
+                <div class="flex flex-wrap justify-center gap-4 text-xs font-mono">
+                    <a href="https://github.com/PremShah-22" target="_blank" class="sub-text hover:text-indigo-500 font-semibold transition">⚙️ GitHub: @PremShah-22</a>
+                    <a href="https://linkedin.com/in/prem-shah-848054389" target="_blank" class="sub-text hover:text-indigo-500 font-semibold transition">💼 LinkedIn: prem-shah</a>
+                </div>
+            </div>
+
+            <p class="panel-text text-sm md:text-base leading-relaxed opacity-90">
+                An analytical framework supporting multi-dimensional 3D dataset rendering, 6 core regression models, Karl Pearson coefficient matrix loops, and Spearman rank verification.
+            </p>
+            
+            <div class="pt-2">
+                <button onclick="enterDashboard()" class="cursor-pointer bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-lg px-8 py-3.5 rounded-xl shadow-lg transform hover:-translate-y-0.5 transition duration-200">
+                    Launch Dashboard Engine
+                </button>
+            </div>
+
+            <p class="text-[11px] text-slate-500 font-mono pt-4">
+                &copy; 2026 PREM SHAH. All Rights Reserved.
+            </p>
+        </div>
+    </div>
+
+    <div id="mainDashboard" class="hidden max-w-7xl mx-auto px-4 py-6 relative z-10 space-y-6">
+        
+        <header class="blur-panel panel-bg p-4 rounded-xl flex flex-wrap justify-between items-center gap-4 shadow-xl">
+            <div class="flex items-center gap-3">
+                <button onclick="exitDashboard()" class="text-sm bg-slate-700/30 hover:bg-slate-700/60 panel-text px-3 py-1.5 rounded-lg border border-slate-500/30 transition cursor-pointer">
+                    ← Back to Welcome
+                </button>
+                <h2 class="text-xl font-bold text-indigo-500 hidden sm:inline">Analytics Studio</h2>
+            </div>
+            
+            <button onclick="toggleTheme()" id="themeBtn" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg text-sm font-semibold transition cursor-pointer shadow">
+                ☀️ Light Mode
+            </button>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <div class="lg:col-span-4 space-y-6">
+                
+                <div class="blur-panel panel-bg p-5 rounded-xl shadow-xl">
+                    <h3 class="text-lg font-bold mb-3 text-indigo-500">1. Dataset Input</h3>
+                    <div class="flex gap-2 mb-4">
+                        <input type="number" id="inputX" placeholder="X" step="any" class="input-box w-full rounded p-2 focus:outline-none focus:border-indigo-500 font-mono text-sm">
+                        <input type="number" id="inputY" placeholder="Y" step="any" class="input-box w-full rounded p-2 focus:outline-none focus:border-indigo-500 font-mono text-sm">
+                        <button onclick="addPoint()" class="bg-indigo-600 hover:bg-indigo-500 text-white font-medium px-4 rounded transition cursor-pointer">Add</button>
+                    </div>
+
+                    <div class="max-h-40 overflow-y-auto border border-slate-500/30 rounded bg-slate-950/20">
+                        <table class="w-full text-left text-xs font-mono">
+                            <thead class="bg-slate-500/20 sticky top-0 panel-text">
+                                <tr>
+                                    <th class="p-2">Idx</th>
+                                    <th class="p-2">X</th>
+                                    <th class="p-2">Y</th>
+                                    <th class="p-2 text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pointsTableBody" class="divide-y divide-slate-500/20 panel-text">
+                                </tbody>
+                        </table>
+                    </div>
+                    <button onclick="clearAllData()" class="mt-3 text-xs text-rose-500 font-semibold hover:underline cursor-pointer">Clear Dataset</button>
+                </div>
+
+                <div class="blur-panel panel-bg p-5 rounded-xl shadow-xl space-y-4">
+                    <div>
+                        <h3 class="text-lg font-bold mb-2 text-indigo-500">2. Curve Fitting Equations</h3>
+                        <select id="modelSelect" onchange="processCalculations()" class="input-box w-full rounded p-2 text-sm focus:outline-none">
+                            <option value="linear">Linear: y = ax + b</option>
+                            <option value="poly2">Quadratic Polynomial: y = ax² + bx + c</option>
+                            <option value="poly3">Cubic Polynomial: y = ax³ + bx² + cx + d</option>
+                            <option value="exponential">Exponential Native: y = ae^(bx)</option>
+                            <option value="power">Power Fit: y = ax^b</option>
+                            <option value="ab_exp">Exponential Base-B: y = ab^x</option>
+                        </select>
+                    </div>
+
+                    <div class="input-box p-4 rounded font-mono text-xs space-y-2.5">
+                        <div>
+                            <span class="sub-text text-[10px] block uppercase tracking-wider font-bold">Computed Fit Model</span>
+                            <span id="equationOutput" class="text-emerald-500 font-bold text-sm break-words">--</span>
+                        </div>
+                        <div class="pt-2 border-t border-slate-500/20">
+                            <span class="sub-text text-[10px] block font-bold">COEFFICIENT OF DETERMINATION (R²)</span>
+                            <span id="r2Output" class="panel-text font-bold text-sm">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="blur-panel panel-bg p-5 rounded-xl shadow-xl">
+                    <h3 class="text-lg font-bold mb-3 text-indigo-500">3. Correlation Analysis</h3>
+                    <div class="grid grid-cols-1 gap-3 font-mono text-xs">
+                        <div class="input-box p-3 rounded">
+                            <span class="sub-text text-[10px] block font-bold uppercase">Karl Pearson Correlation (r)</span>
+                            <span id="pearsonOutput" class="text-indigo-500 text-sm font-bold block mt-1">--</span>
+                        </div>
+                        <div class="input-box p-3 rounded">
+                            <span class="sub-text text-[10px] block font-bold uppercase">Spearman Rank Correlation (ρ)</span>
+                            <span id="spearmanOutput" class="text-pink-500 text-sm font-bold block mt-1">--</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="lg:col-span-8 blur-panel panel-bg p-5 rounded-xl shadow-xl flex flex-col justify-between">
+                <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                    <div>
+                        <h3 class="text-lg font-bold text-indigo-500">Data Visualization Workspace</h3>
+                    </div>
+                    <div class="flex bg-slate-500/20 p-1 rounded-lg border border-slate-500/30">
+                        <button onclick="setGraphDimension('2D')" id="btn2D" class="bg-indigo-600 px-3 py-1 rounded text-xs font-bold transition text-white cursor-pointer">2D Plot</button>
+                        <button onclick="setGraphDimension('3D')" id="btn3D" class="px-3 py-1 rounded text-xs font-bold panel-text opacity-70 hover:opacity-100 transition cursor-pointer">3D View</button>
+                    </div>
+                </div>
+
+                <div id="plotlyChart" class="w-full h-[520px] bg-transparent rounded-lg overflow-hidden"></div>
+            </div>
+
+        </div>
+
+        <footer class="blur-panel panel-bg p-6 rounded-xl shadow-xl text-center space-y-2">
+            <div class="flex justify-center items-center gap-6 text-sm font-mono">
+                <a href="https://github.com/PremShah-22" target="_blank" class="panel-text hover:text-indigo-500 transition">⚙️ GitHub</a>
+                <a href="https://linkedin.com/in/prem-shah-848054389" target="_blank" class="panel-text hover:text-indigo-500 transition">💼 LinkedIn</a>
+            </div>
+            <p class="text-xs sub-text tracking-wide font-mono">
+                &copy; 2026 <span class="panel-text font-bold">PREM SHAH</span>. Compiled with Three.js, Plotly Visual Core, and Least Squares Matrix Pipelines.
+            </p>
+        </footer>
+
+    </div>
+
+    <script>
+        // Pre-loaded coordinate metrics
+        let dataset = [
+            { x: 1, y: 2.2 }, { x: 2, y: 5.1 }, { x: 3, y: 10.3 },
+            { x: 4, y: 17.4 }, { x: 5, y: 26.8 }, { x: 6, y: 38.2 }
+        ];
+
+        let isDarkMode = true;
+        let currentDimension = '2D';
+        let scene, camera, renderer, mathGroup;
+
+        window.onload = function() {
+            initThreeJSBackground();
+            processCalculations();
+        };
+
+        /* THREE.JS VISUAL MATRIX BACKGROUND (Floating Plots, Node Junctions, and Equation Glyphs) */
+        function initThreeJSBackground() {
+            const canvas = document.getElementById('canvas3d');
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 1000);
+            camera.position.z = 120;
+
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+
+            mathGroup = new THREE.Group();
+            scene.add(mathGroup);
+
+            const itemColor = 0x6366f1;
+
+            // 1. Build Floating 3D Data Scatter Points & Connective Link Junctions
+            const nodeGeo = new THREE.SphereGeometry(1.2, 8, 8);
+            const nodeMat = new THREE.MeshBasicMaterial({ color: itemColor, wireframe: true, transparent: true, opacity: 0.4 });
+            
+            for(let i=0; i<25; i++) {
+                const mesh = new THREE.Mesh(nodeGeo, nodeMat);
+                mesh.position.set((Math.random()-0.5)*280, (Math.random()-0.5)*180, (Math.random()-0.5)*150);
+                mathGroup.add(mesh);
+
+                // Add sub-graph line connectors to simulate algorithmic loops
+                if(i > 0 && Math.random() > 0.5) {
+                    const lineGeo = new THREE.BufferGeometry().setFromPoints([
+                        mesh.position,
+                        new THREE.Vector3((Math.random()-0.5)*200, (Math.random()-0.5)*180, (Math.random()-0.5)*100)
+                    ]);
+                    const lineMat = new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.15 });
+                    mathGroup.add(new THREE.Line(lineGeo, lineMat));
+                }
+            }
+
+            // 2. Generate Floating Procedural 3D Line Segments simulating curve fits
+            for(let i=0; i<8; i++) {
+                const curvePoints = [];
+                const startX = (Math.random() - 0.5) * 200;
+                const startY = (Math.random() - 0.5) * 150;
+                for(let j=0; j<10; j++) {
+                    curvePoints.push(new THREE.Vector3(startX + j*8, startY + Math.sin(j*0.5)*15, (Math.random()-0.5)*100));
+                }
+                const curveGeo = new THREE.BufferGeometry().setFromPoints(curvePoints);
+                const curveMat = new THREE.LineBasicMaterial({ color: 0xec4899, transparent: true, opacity: 0.2 });
+                mathGroup.add(new THREE.Line(curveGeo, curveMat));
+            }
+
+            // 3. Add Custom Procedural Geometric Shapes to stand in for Karl Pearson (r) & Spearman (ρ) Equation Glyphs
+            // Karl Pearson Cross Symbol
+            const rGeo = new THREE.BoxGeometry(12, 2, 2);
+            const rGeoVert = new THREE.BoxGeometry(2, 12, 2);
+            const mathMat = new THREE.MeshBasicMaterial({ color: 0xa855f7, wireframe: true, transparent: true, opacity: 0.25 });
+            const rMesh1 = new THREE.Mesh(rGeo, mathMat);
+            const rMesh2 = new THREE.Mesh(rGeoVert, mathMat);
+            const rGroup = new THREE.Group();
+            rGroup.add(rMesh1, rMesh2);
+            rGroup.position.set(-60, 40, -50);
+            mathGroup.add(rGroup);
+
+            // Spearman Rank Rho Circular Loop
+            const rhoGeo = new THREE.TorusGeometry(8, 1.5, 6, 24);
+            const rhoMesh = new THREE.Mesh(rhoGeo, mathMat);
+            rhoMesh.position.set(70, -30, -40);
+            mathGroup.add(rhoMesh);
+
+            function animate() {
+                requestAnimationFrame(animate);
+                mathGroup.rotation.y += 0.0006;
+                mathGroup.rotation.x += 0.0003;
+                
+                // Pulsate structural elements subtly
+                const time = Date.now() * 0.001;
+                rhoMesh.polyline = Math.sin(time) * 0.2;
+                rGroup.rotation.z += 0.002;
+
+                renderer.render(scene, camera);
+            }
+            animate();
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        /* NAVIGATION & SCREEN CONTROLS */
+        function enterDashboard() {
+            document.getElementById('welcomeScreen').classList.add('hidden');
+            document.getElementById('mainDashboard').classList.remove('hidden');
+            renderPlotlyVisualization();
+        }
+
+        function exitDashboard() {
+            document.getElementById('mainDashboard').classList.add('hidden');
+            document.getElementById('welcomeScreen').classList.remove('hidden');
+        }
+
+        /* STRICT LIGHT/DARK THEME IMPLEMENTATION MECHANICS */
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            const body = document.body;
+            const btn = document.getElementById('themeBtn');
+
+            if (!isDarkMode) {
+                body.className = "theme-light min-h-screen relative transition-colors duration-300";
+                btn.innerText = "🌙 Dark Mode";
+                // Shift background grid tracking nodes to high visibility indigo
+                mathGroup.children.forEach(c => {
+                    if (c.material) c.material.opacity = 0.15;
+                });
+            } else {
+                body.className = "theme-dark min-h-screen relative transition-colors duration-300";
+                btn.innerText = "☀️ Light Mode";
+                mathGroup.children.forEach(c => {
+                    if (c.material) c.material.opacity = 0.3;
+                });
+            }
+            // Re-render graph canvas to invert internal plot text colors instantly
+            renderPlotlyVisualization();
+        }
+
+        function setGraphDimension(dim) {
+            currentDimension = dim;
+            const b2 = document.getElementById('btn2D');
+            const b3 = document.getElementById('btn3D');
+
+            if(dim === '2D') {
+                b2.className = "bg-indigo-600 px-3 py-1 rounded text-xs font-bold transition text-white cursor-pointer";
+                b3.className = "px-3 py-1 rounded text-xs font-bold panel-text opacity-70 hover:opacity-100 transition cursor-pointer";
+            } else {
+                b3.className = "bg-indigo-600 px-3 py-1 rounded text-xs font-bold transition text-white cursor-pointer";
+                b2.className = "px-3 py-1 rounded text-xs font-bold panel-text opacity-70 hover:opacity-100 transition cursor-pointer";
+            }
+            processCalculations();
+        }
+
+        /* DATASET REPOSITORY CONTROLS */
+        function addPoint() {
+            const x = parseFloat(document.getElementById('inputX').value);
+            const y = parseFloat(document.getElementById('inputY').value);
+            if(!isNaN(x) && !isNaN(y)) {
+                dataset.push({ x, y });
+                dataset.sort((a,b) => a.x - b.x);
+                document.getElementById('inputX').value = '';
+                document.getElementById('inputY').value = '';
+                processCalculations();
+            }
+        }
+
+        function deletePoint(idx) {
+            dataset.splice(idx, 1);
+            processCalculations();
+        }
+
+        function clearAllData() {
+            dataset = [];
+            processCalculations();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('pointsTableBody');
+            tbody.innerHTML = '';
+            dataset.forEach((p, i) => {
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-500/10">
+                        <td class="p-2 opacity-60">${i+1}</td>
+                        <td class="p-2 font-bold">${p.x}</td>
+                        <td class="p-2">${p.y}</td>
+                        <td class="p-2 text-right">
+                            <button onclick="deletePoint(${i})" class="text-rose-500 font-bold cursor-pointer hover:underline">Delete</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        /* COMPUTATIONAL SUITE & STATISTICAL MATRICES */
+        function processCalculations() {
+            renderTable();
+            if (dataset.length < 2) {
+                document.getElementById('equationOutput').innerText = "Need ≥ 2 points";
+                document.getElementById('r2Output').innerText = "--";
+                document.getElementById('pearsonOutput').innerText = "--";
+                document.getElementById('spearmanOutput').innerText = "--";
+                renderPlotlyVisualization(null);
+                return;
+            }
+
+            const rawMatrix = dataset.map(p => [p.x, p.y]);
+            const selectedModel = document.getElementById('modelSelect').value;
+            let fitRes = { string: '', r2: 0, predict: (x)=> [x,0] };
+
+            try {
+                switch(selectedModel) {
+                    case 'linear': // y = ax + b
+                        fitRes = regression.linear(rawMatrix, { precision: 4 });
+                        break;
+                    case 'poly2': // y = ax² + bx + c
+                        fitRes = regression.polynomial(rawMatrix, { order: 2, precision: 4 });
+                        break;
+                    case 'poly3': // y = ax³ + bx² + cx + d
+                        fitRes = regression.polynomial(rawMatrix, { order: 3, precision: 4 });
+                        break;
+                    case 'exponential': // y = ae^(bx)
+                        fitRes = regression.exponential(rawMatrix, { precision: 4 });
+                        break;
+                    case 'power': // y = ax^b
+                        fitRes = regression.power(rawMatrix, { precision: 4 });
+                        break;
+                    case 'ab_exp': // y = ab^x
+                        const trans = rawMatrix.map(([x,y]) => [x, Math.log(y)]);
+                        const linFit = regression.linear(trans);
+                        const a = Math.exp(linFit.equation[1]);
+                        const b = Math.exp(linFit.equation[0]);
+                        fitRes = {
+                            string: `y = ${a.toFixed(3)} * (${b.toFixed(3)})^x`,
+                            r2: linFit.r2,
+                            predict: (x) => [x, a * Math.pow(b, x)]
+                        };
+                        break;
+                }
+                document.getElementById('equationOutput').innerText = fitRes.string;
+                document.getElementById('r2Output').innerText = isNaN(fitRes.r2) ? "1.0000" : fitRes.r2.toFixed(4);
+            } catch(e) {
+                document.getElementById('equationOutput').innerText = "Math Evaluation Out of Bounds";
+            }
+
+            // Inversion matrix correlations
+            const pearsonR = calculateKarlPearson(dataset);
+            const spearmanRho = calculateSpearmanRank(dataset);
+
+            document.getElementById('pearsonOutput').innerText = pearsonR.toFixed(4);
+            document.getElementById('spearmanOutput').innerText = spearmanRho.toFixed(4);
+
+            renderPlotlyVisualization(fitRes);
+        }
+
+        function calculateKarlPearson(data) {
+            const n = data.length;
+            let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0, sumY2 = 0;
+            for(let i=0; i<n; i++) {
+                sumX += data[i].x; sumY += data[i].y;
+                sumXY += data[i].x * data[i].y;
+                sumX2 += data[i].x * data[i].x; sumY2 += data[i].y * data[i].y;
+            }
+            const num = (n * sumXY) - (sumX * sumY);
+            const den = Math.sqrt(((n * sumX2) - (sumX * sumX)) * ((n * sumY2) - (sumY * sumY)));
+            return den === 0 ? 0 : num / den;
+        }
+
+        function calculateSpearmanRank(data) {
+            const n = data.length;
+            let sortedX = [...data].sort((a,b) => a.x - b.x);
+            let sortedY = [...data].sort((a,b) => a.y - b.y);
+
+            const getRank = (val, sortedArr, prop) => {
+                const indexes = [];
+                sortedArr.forEach((item, i) => { if(item[prop] === val) indexes.push(i + 1); });
+                return indexes.reduce((a, b) => a + b, 0) / indexes.length;
+            };
+
+            let sumD2 = 0;
+            for(let i=0; i<n; i++) {
+                const rankX = getRank(data[i].x, sortedX, 'x');
+                const rankY = getRank(data[i].y, sortedY, 'y');
+                const diff = rankX - rankY;
+                sumD2 += diff * diff;
+            }
+            return 1 - ((6 * sumD2) / (n * (n * n - 1)));
+        }
+
+        /* PLOTLY AUTOMATED LIGHT / DARK CONFIGURATION MATRIX */
+        function renderPlotlyVisualization(fitRes) {
+            const chartDiv = document.getElementById('plotlyChart');
+            if(!chartDiv) return;
+
+            const xRaw = dataset.map(p => p.x);
+            const yRaw = dataset.map(p => p.y);
+            
+            let xLine = [], yLine = [];
+            if(fitRes && dataset.length > 1) {
+                const minX = Math.min(...xRaw);
+                const maxX = Math.max(...xRaw);
+                const span = maxX - minX;
+                for(let i=0; i<=100; i++) {
+                    const stepX = minX + (span * (i/100));
+                    xLine.push(stepX);
+                    yLine.push(fitRes.predict(stepX)[1]);
+                }
+            }
+
+            // Dynamic Font Color Splitting Logic
+            const textColor = isDarkMode ? '#f1f5f9' : '#0f172a';
+            const gridColor = isDarkMode ? 'rgba(241,245,249,0.1)' : 'rgba(15,23,42,0.1)';
+            const paperBg = 'rgba(0,0,0,0)';
+
+            let dataTraces = [];
+
+            if (currentDimension === '2D') {
+                dataTraces = [
+                    { x: xRaw, y: yRaw, mode: 'markers', name: 'Raw Points', marker: { color: '#6366f1', size: 10 } },
+                    { x: xLine, y: yLine, mode: 'lines', name: 'Fit Line', line: { color: '#34d399', width: 3 } }
+                ];
+                
+                const layout2D = {
+                    paper_bgcolor: paperBg, plot_bgcolor: paperBg,
+                    margin: { t: 30, b: 40, l: 50, r: 20 },
+                    legend: { font: { color: textColor } },
+                    xaxis: { gridcolor: gridColor, tickfont: { color: textColor }, title: { text: 'X Axis', font: { color: textColor } } },
+                    yaxis: { gridcolor: gridColor, tickfont: { color: textColor }, title: { text: 'Y Axis', font: { color: textColor } } }
+                };
+                Plotly.newPlot(chartDiv, dataTraces, layout2D, { responsive: true });
+
+            } else {
+                const zRaw = dataset.map(p => p.x + p.y);
+                let zLine = [];
+                for(let i=0; i<xLine.length; i++) { zLine.push(xLine[i] + yLine[i]); }
+
+                dataTraces = [
+                    { x: xRaw, y: yRaw, z: zRaw, type: 'scatter3d', mode: 'markers', name: 'Raw Points', marker: { color: '#6366f1', size: 6 } },
+                    { x: xLine, y: yLine, z: zLine, type: 'scatter3d', mode: 'lines', name: '3D Fit Vector', line: { color: '#34d399', width: 5 } }
+                ];
+
+                const layout3D = {
+                    paper_bgcolor: paperBg, margin: { t: 0, b: 0, l: 0, r: 0 },
+                    legend: { font: { color: textColor } },
+                    scene: {
+                        xaxis: { backgroundcolor: paperBg, gridcolor: gridColor, tickfont: { color: textColor }, title: { text: 'X Axis', font: { color: textColor } } },
+                        yaxis: { backgroundcolor: paperBg, gridcolor: gridColor, tickfont: { color: textColor }, title: { text: 'Y Axis', font: { color: textColor } } },
+                        zaxis: { backgroundcolor: paperBg, gridcolor: gridColor, tickfont: { color: textColor }, title: { text: 'Z Matrix', font: { color: textColor } } }
+                    }
+                };
+                Plotly.newPlot(chartDiv, dataTraces, layout3D, { responsive: true });
+            }
+        }
+    </script>
+</body>
+</html>
