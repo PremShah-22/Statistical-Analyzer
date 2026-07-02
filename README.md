@@ -12,7 +12,7 @@
 
 ---
 
-Developed with ❤️ by **Prem Shah**
+[🚀 Live Demo](https://premshah-22.github.io/Statistical-Analyzer/) 
 
 </div>
 
